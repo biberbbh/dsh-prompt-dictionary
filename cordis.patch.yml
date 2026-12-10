@@ -1,0 +1,3 @@
+- insert:
+    - id: prompt-dictionary
+      name: '@local/dsh-prompt-dictionary'

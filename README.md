@@ -1,0 +1,93 @@
+# Prompt dictionary
+
+A dictionary of prompt and persona templates with two entries — a sidebar-foot
+button and a session-header icon — that turns one template into a filled
+prompt for the composer.
+
+## What it adds
+
+- A dictionary icon in the session header's top-right utilities. With a Session
+  selected, click it and the panel opens as a tab in the right sidebar; clicking
+  it again focuses that tab.
+- A **dictionary button at the sidebar foot** (beside Settings, next to the
+  console entry), always visible — including on the new-session screen where the
+  right sidebar does not exist. With a Session it opens the right-sidebar tab;
+  without one it opens a floating dictionary with the same templates (browse,
+  fill, edit, import, export) offering **Copy**, which you paste into the
+  new-session input. Opening or selecting a Session closes the floating sheet.
+- A panel with four views: the template list, the fill view, the editor, and the
+  JSON import. The list has two tabs — prompts and personas — and each one is
+  sorted by pinyin or Latin initial, with a letter index on the right edge; tap
+  or drag a letter to jump to that section.
+- In the fill view the preview is the working surface: it can be edited directly,
+  **Save to template** stores that text as the template body (confirming first
+  when it would remove blanks), and **Insert**/**Copy** use the edited text.
+- Insert and Copy put one fixed instruction first: “空缺项请根据项目自行填充，遇到无法填充的请向我提问”
+  (English: fill missing details from the project; ask when something cannot be
+  filled). It is added at use time and is never written into a template, so
+  saving the preview cannot bake it in.
+
+## Templates and blanks
+
+A template is a name, a type (prompt or persona), and a body. Prompts and
+personas live in two separate lists (tabs); a new template starts in the type of
+the list you opened it from, and the search box narrows the active list. Within a
+list, entries are grouped under their pinyin or Latin initial, and the letter
+strip on the right edge jumps to a group — pressing or dragging a letter jumps by
+that letter's own button, so a press lands on the same group it names. Chinese
+initials come from comparing the first character against pinyin anchor characters
+with the browser's `zh` collator, so no pinyin table is bundled. Any `{{name}}` in
+the body is a blank;
+the fill view shows one field per distinct blank, and the preview substitutes
+only the blanks that have a value. Unfilled blanks keep their `{{name}}` text, so a
+half-filled prompt still reads as a draft rather than silently losing a field.
+The preview can be edited directly; changing a blank regenerates it from the
+template, so manual edits stay until the next blank edit. **Save to template**
+writes the preview back into the template body: if that would drop blanks it
+asks for a second click, because the filled values would become fixed text.
+A body that itself contains `{{` pairs — for example a Vue or Handlebars
+snippet — will treat them as blanks too, so escape or reword those parts.
+
+Each blank can carry a list of options. In the fill view, a blank with options
+shows them as chips: clicking one fills the blank, and **Save as option** keeps
+the value you just typed for next time. The editor lists every blank with its
+options, where they can be added (type, then Enter or **Add**) and removed; an
+option list is dropped together with its blank when the text no longer contains
+it.
+
+A dictionary that has not been seeded yet starts with the built-in library: nine
+general prompts (code review, translation, error explanation, refactor plan,
+commit message, tests, summary, structured output, requirement clarification),
+twelve prompts adapted from 《12个常用Prompt实战手册》 (Socratic questioning,
+two-layer explanation, reverse teardown, longitudinal/lateral analysis, fact
+checking, expert panel, first principles, cross-domain borrowing, steelmanning,
+minimum experiment, hidden talent, life design), and five personas (researcher,
+Socratic tutor, senior engineer, technical editor, product manager), written in
+the active language where the text is localized. The stored state records that
+the library was offered and which content version it holds, so clearing every
+template is not undone on the next reload and a later upgrade adds new built-ins
+by name only once; **Restore built-in templates**, shown only while the list is
+empty, brings the library back.
+
+## Insert, copy, and storage
+
+**Insert into composer** puts the filled text at the composer's cursor in one
+undo step. While the composer is submitting a message it refuses new input, so
+Insert is disabled and the panel says why; it never rewrites the draft, which
+would drop existing reference chips and quotes. **Copy** copies the filled text
+instead. Templates live in this browser's `localStorage` under
+`dsh.prompt-dictionary.v1`, shared by every Session, workspace, and pane in this
+browser; they are not synchronized to the account or another device, and they
+never enter the model context until inserted. **Copy JSON** puts the whole
+dictionary on the clipboard, and **Import** accepts that JSON back, replacing
+templates with the same id and reporting how many were created or replaced.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `index.js` | Host half; registers nothing. |
+| `client.js` | Browser half: copy, built-in library, persistence, text and index helpers, styles, views, the panel, and the three entry points. Sections are marked with `// ── … ──` banners. |
+| `cordis.patch.yml` | Inserts the bundle's plugin row. |
+| `locale/zh.json`, `locale/en.json` | Plugin Manager title and description. |
+| `icon.svg` | Plugin Manager icon. |
