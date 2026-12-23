@@ -29,9 +29,12 @@ window.__ModuleLoader__.load({
     const KIND = 'prompt-dictionary';
     const STORAGE_KEY = 'dsh.prompt-dictionary.v1';
     /** Content version of the built-in library; raise it when new built-ins ship. */
-    const LIBRARY_VERSION = 3;
+    const LIBRARY_VERSION = 4;
     /** A fill-in blank: `{{name}}`, trimmed and possibly reused. */
     const TOKEN = /\{\{\s*([^{}]+?)\s*\}\}/g;
+    /** Host routes the panel polls for unnamed drafts saved by the agent tool. */
+    const PENDING_ROUTE = 'api/prompt-dictionary/pending';
+    const DISMISS_ROUTE = 'api/prompt-dictionary/pending/dismiss';
 
     // ── Copy ──────────────────────────────────────────────────────────────────
 
@@ -73,6 +76,12 @@ window.__ModuleLoader__.load({
       removeOption: '删除选项',
       saveAsOption: '存为选项',
       optionAdded: '已存为选项',
+      drafts: '来自对话的待命名草稿 · {count}',
+      draftMeta: '{count} 个空位',
+      nameIt: '命名并保存',
+      nameDraft: '命名并保存草稿',
+      nameByYou: '草稿还没有名字：名称由你填写。',
+      dismiss: '忽略这条草稿',
       preview: '预览',
       previewEditHint: '可以直接改这里的文字；调整空位时会按模板重新生成。',
       detachedHint: '当前没有打开会话：填好后点「复制」，再粘贴到新会话的输入框。',
@@ -169,6 +178,12 @@ window.__ModuleLoader__.load({
       removeOption: 'Remove option',
       saveAsOption: 'Save as option',
       optionAdded: 'Saved as an option',
+      drafts: 'Unnamed drafts from the conversation · {count}',
+      draftMeta: '{count} blanks',
+      nameIt: 'Name and save',
+      nameDraft: 'Name and save the draft',
+      nameByYou: 'This draft has no name yet: you decide what it is called.',
+      dismiss: 'Discard this draft',
       preview: 'Preview',
       previewEditHint: 'Edit this text directly; changing a blank regenerates it from the template.',
       detachedHint: 'No session is open: fill it in, click Copy, then paste into the new-session input.',
@@ -272,6 +287,20 @@ window.__ModuleLoader__.load({
       { name: '课件例题汇编（完整版）', body: "你是《{{课程名称}}》课程的课件整理助手。请把指定课件中的“例题/案例/Example”整理成一份可直接用于复习的 Markdown 汇编，并为有图示的例题导出可追溯的截图。\n\n【输入与位置】\n- 工作目录：{{工作目录}}\n- 课件：{{课件位置}}\n- 教材/版本：{{教材信息}}\n- 章节范围：{{章节目录}}\n- 考试范围/不考内容：{{考试范围}}\n- 输出 Markdown：{{输出Markdown}}\n- 图片目录：{{图片目录}}\n- 可用工具：{{可用工具}}\n\n【任务目标】\n1. 逐章扫描课件，找“例、例题、Example、举例、案例、思考题、典型问题”等例题型页面。\n2. 对每道题保留：章节、来源页（slide/PDF 页码）、题目、课件给出的解答/结论、考点、图示链接、备注。\n3. 有图（含框图、流程图、表格、时间线、存储器图、电路图、结构图、代码截图等）的题，单独导出图片；没有图的题用文字整理。\n4. 对没有图示的题，如果用户要求“详解”，补完整推导；如果不要求，保留题目和课件结论，不编造过程。\n5. 按章组织，保留课件原顺序；对没有展开的例题建立索引。\n6. 标记考试范围：明确不考/仅了解/拓展内容保留时用【不考】【了解】【拓展】标注；不要和必考内容混在一起。\n\n【硬性要求】\n- 以课件原文为准。不要凭记忆改题、改数、改答案；不确定时写“课件未给/待核对”。\n- 不要伪造图片来源。图片必须从原始课件导出，或由原页可靠裁切。\n- 不修改原课件；输出放进指定目录。\n- 图片用相对路径链接，Markdown 里保持同名引用。\n- 图中有标注、坐标、箭头、表头时，不要裁掉；拿不准就保留整页截图并注明“整页图”。\n- 简单表格可转成 Markdown 表格；复杂表/合并表/带特殊排版的内容优先保留截图。\n- 数学公式、代码、算法题：能准确转录就转录；排版复杂或容易错时附截图。\n- 遇到课件内部前后矛盾（同一数据两种写法、同一概念两种口径），不要擅自选一个；记录冲突，并优先按“考试范围/教材/样题”给出建议。\n- 不要为了转格式反复安装大型软件或长时间折腾环境；先使用现有工具和替代方案。无法打开的文件要说明原因并给出替代处理。\n\n【处理步骤】\n1. 先盘点课件：文件名、章节、页数、格式（.ppt/.pptx/.pdf/.docx），找出缺失/损坏文件。\n2. 提取文本，建立“章节—页码—题目候选”清单。候选词至少包括：例、例题、Example、Eg、举例、案例、思考、典型、问题、练习。\n3. 逐页核对候选页：区分“真正的例题”和“概念性举例/一句带过”。保留完整题干或解题过程的题优先。\n4. 判断是否有图：框图、流程图、电路/结构图、坐标图、时间线、表格、代码框、数据通路等。有图则导出，无图则文字整理。\n5. 导出图片：优先整页高分辨率截图；如果裁图能保证不丢标注，再裁图。统一命名：第X章/slide_页码.png 或 page_页码.png。\n6. 先做一章“样板”，检查题目、答案、图片链接、目录结构是否符合要求；再批量做其他章。\n7. 写 Markdown：按章分组，每题一个三级标题，包含来源、题目、考点、课件解答/结论、图示、备注。\n8. 对无图题补详解；对未展开的题建立索引；对不考/拓展内容单独标注。\n9. 自检：图片链接是否存在、页数是否正确、题干是否漏字、答案是否与课件一致、表格是否断列、文件名是否统一。\n10. 最后在回答中报告：产物路径、题数、图片数、已知限制、需要用户确认的冲突。\n\n【输出格式】\nMarkdown 必须使用这种骨架：\n\n# {{课程名称}}｜课件例题汇编（含图示）\n\n> 依据：...\n> 图示：...\n> 范围：...\n\n## 第1章 ...\n\n### 例 1-1 题名（课件第1章 slide 60）\n\n- **来源**：...\n- **题目**：...\n- **考点**：...\n- **课件解答/结论**：...\n- **图示**：![例1-1 原页](<图片目录/第1章/slide_060.png>)\n- **备注**：...\n\n---\n\n## 附：其他例题索引（未逐题展开）\n\n| 章 | 页码 | 内容 | 说明 |\n|---|---|---|---|\n\n## 附录：无截图例题详解\n\n### 详解 1-1 ...\n\n【交付要求】\n- 先给完整文件，不要只给计划。\n- 如果只能完成一部分，明确列出“已完成/未完成/为什么”。\n- 不要用“略”“见课件”代替题目、答案或图片。\n- 如果用户只要求 Markdown，不要额外生成 PDF/Word。\n- 最终检查图片链接和文件是否存在，再交付。" },
       { name: '课件例题汇编（精简版）', body: "请把《{{课程名称}}》课件中的例题/案例整理成 Markdown 汇编，要求：\n1. 按章整理，每道题写来源页、题目、考点、课件解答/结论；\n2. 有图（框图/表/流程图/电路/时间线等）的题单独导出截图，图片放 {{图片目录}}，用相对路径链接；\n3. 没图的题保留文字；如果我说“详解”，补完整推导；\n4. 不考内容保留但标注；没有答案就写“课件未给解答”，不要编造；\n5. 先做一章样板，再批量；\n6. 交付前检查所有图片链接和页码。\n输出：{{输出Markdown}}。" },
     ];
+
+    /**
+     * The meta prompt: turn this conversation's experience into a reusable template
+     * through the Host's prompt_dictionary_save tool. The template name is always the
+     * user's: the tool only stores an unnamed draft that the panel shows for naming.
+     */
+    const META_PROMPTS = [
+      {
+        name: '把对话总结成提示词',
+        options: { '要总结的经验': ['本次对话', '最近几轮对话', '整个项目的经验'] },
+        body: "请把我们在这段对话里积累的做法，总结成一条可以反复使用的提示词模板，并存入我的提示词字典。\n\n要总结的经验：{{要总结的经验}}（例如：刚才解决问题的推理方式、最近几轮里最有效的指令；不写就总结整段对话。）\n\n对提示词的要求：\n1. 写成一条完整、可以直接发给模型的提示词：保留真正起作用的步骤、约束、判断标准和输出格式，删掉只对这一次任务有意义的临时细节。\n2. 把会随项目或任务变化的内容改成命名空位：用两层英文花括号包住空位名（写法见 prompt_dictionary_save 工具说明）。空位名要让人一眼看懂该填什么，例如「课程名称」「文件路径」「目标读者」；不要用 a、b 这类编号。\n3. 不要编造对话里没有出现过的做法或结论；拿不准就不写。\n4. 可以为每个空位附上常见候选项（options），一并传给工具。\n5. 如果这段经验适合一条不用填空的提示词，也可以不含空位。\n6. 不要把默认前缀（空缺项请根据项目自行填充，遇到无法填充的请向我提问）写进正文，字典在插入时会自动加。\n\n保存方式：\n- 调用工具 prompt_dictionary_save：body 填上面的提示词正文，kind 填 prompt 或 persona，可附 options（每个空位的候选项）和一句 reason（说明它来自哪段经验）。\n- 不要给模板起名字，也不要把名字写进 body：名称由我在字典里填写。你可以列出两三个候选名称供我选择，但最终由我决定。\n- 保存后告诉我：草稿已存入提示词字典的「待命名」列表，请我到字典面板里命名并保存。",
+      },
+    ];
+
     /**
      * Build the built-in template library.
      * @param {function} t - copy bound to this plugin's namespace.
@@ -445,7 +474,14 @@ window.__ModuleLoader__.load({
       const names = new Set(templates.map(item => item.name));
       for (const prompt of prompts) {
         if (names.has(prompt.name)) continue;
-        templates.push({ kind: 'prompt', name: prompt.name, body: prompt.body, id: newId(), updatedAt: Date.now() });
+        templates.push({
+          kind: prompt.kind === 'persona' ? 'persona' : 'prompt',
+          name: prompt.name,
+          body: prompt.body,
+          options: prompt.options !== undefined ? { ...prompt.options } : {},
+          id: newId(),
+          updatedAt: Date.now(),
+        });
         names.add(prompt.name);
       }
     }
@@ -470,6 +506,7 @@ window.__ModuleLoader__.load({
       }
       if (library < 2 && hasList) addMissingPrompts(templates, DOCUMENT_PROMPTS);
       if (library < 3 && hasList) addMissingPrompts(templates, WORKFLOW_PROMPTS);
+      if (library < 4 && hasList) addMissingPrompts(templates, META_PROMPTS);
       const next = { version: 1, templates, seeded: true, library: LIBRARY_VERSION };
       if (commitDictionary(next)) return;
       // Storage is unavailable: still show the library for this session.
@@ -551,6 +588,50 @@ window.__ModuleLoader__.load({
           () => { resolve(false); },
         );
       });
+    }
+
+    /**
+     * Read the unnamed drafts the Host saved from the conversation.
+     * @returns {Promise<object[]|null>} the drafts, or null when the route is unavailable.
+     */
+    async function fetchPendingDrafts() {
+      try {
+        if (typeof fetch !== 'function') return null;
+        const response = await fetch(PENDING_ROUTE, { cache: 'no-store', credentials: 'same-origin' });
+        if (!response.ok) return null;
+        const payload = await response.json();
+        return Array.isArray(payload?.drafts) ? payload.drafts : null;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    /**
+     * Tell the Host one pending draft was saved under a name or discarded.
+     * @param {string} id - draft id.
+     */
+    function dismissPendingDraft(id) {
+      try {
+        if (typeof fetch !== 'function') return;
+        fetch(DISMISS_ROUTE, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ id }),
+        }).catch(() => {});
+      } catch (error) {
+        /* the draft stays pending and the next poll shows it again */
+      }
+    }
+
+    /**
+     * Show a draft by its first non-empty line, cut to fit one row.
+     * @param {object} draft - pending draft.
+     * @returns {string} the short title.
+     */
+    function draftTitle(draft) {
+      const line = String(draft.body ?? '').split('\n').map(part => part.trim()).find(part => part !== '') ?? '';
+      return line.length > 80 ? line.slice(0, 80) + '…' : line;
     }
 
     // ── Index & sorting ───────────────────────────────────────────────────────
@@ -812,6 +893,29 @@ window.__ModuleLoader__.load({
   font-size: .79em; font-weight: 600; line-height: 1.5;
   color: var(--dsw-alias-label-secondary);
 }
+[data-prompt-dictionary] .pd-drafts {
+  display: flex; flex-direction: column; gap: 6px;
+  max-height: 34%; overflow: auto;
+  margin: 0 14px 6px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+[data-prompt-dictionary] .pd-draft { display: flex; align-items: flex-start; gap: 4px; }
+[data-prompt-dictionary] .pd-draft-main {
+  flex: 1 1 auto; min-width: 0; flex-direction: column; align-items: flex-start; gap: 2px;
+  text-align: left; padding: 7px 10px; border-radius: 10px;
+  border: 1px dashed var(--dsw-alias-border-l2);
+  background: transparent;
+}
+[data-prompt-dictionary] .pd-draft-main:hover { background: var(--dsw-alias-bg-layer-1); }
+[data-prompt-dictionary] .pd-draft-name {
+  font-weight: 500; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+[data-prompt-dictionary] .pd-draft-meta {
+  font-size: .79em; color: var(--dsw-alias-label-tertiary);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+[data-prompt-dictionary] .pd-draft-dismiss { flex: none; padding: 2px 6px; }
 [data-prompt-dictionary] .pd-preview {
   box-sizing: border-box; display: block;
   width: 100%; min-height: 120px; margin: 0; padding: 10px;
@@ -973,7 +1077,7 @@ window.__ModuleLoader__.load({
      * The dictionary list: search, templates grouped by type, and the empty state.
      * @returns {object} the list view.
      */
-    function ListView({ templates, tab, setTab, query, setQuery, t, onOpen, onNew, onSeed, onImport, onExport, status }) {
+    function ListView({ templates, tab, setTab, query, setQuery, t, onOpen, onNew, onSeed, onImport, onExport, status, drafts, onDraft, onDismissDraft }) {
       const heading = React.useRef(null);
       const scrollRef = React.useRef(null);
       const stripRef = React.useRef(null);
@@ -1076,6 +1180,29 @@ window.__ModuleLoader__.load({
             onChange: event => { setQuery(event.target.value); },
           }),
         ),
+        drafts !== undefined && drafts.length > 0 ? h('div', { className: 'pd-drafts' },
+          h('span', { className: 'pd-label' }, t('drafts', { count: String(drafts.length) })),
+          drafts.map(draft => h('div', { key: draft.id, className: 'pd-draft' },
+            h('button', {
+              type: 'button',
+              className: 'pd-draft-main',
+              title: t('nameIt'),
+              onClick: () => { onDraft(draft); },
+            },
+              h('span', { className: 'pd-draft-name' }, draftTitle(draft)),
+              h('span', { className: 'pd-draft-meta' },
+                t('draftMeta', { count: String(blanksOf(draft.body).length) })
+                + (draft.reason !== undefined && draft.reason !== '' ? ' · ' + draft.reason : '')),
+            ),
+            h('button', {
+              type: 'button',
+              className: 'pd-icon pd-draft-dismiss',
+              title: t('dismiss'),
+              'aria-label': t('dismiss'),
+              onClick: () => { onDismissDraft(draft.id); },
+            }, '×'),
+          )),
+        ) : null,
         h('div', { className: 'pd-list-area' },
           h('div', { className: 'pd-scroll', ref: scrollRef },
             visible.length === 0
@@ -1282,25 +1409,32 @@ window.__ModuleLoader__.load({
      * Create or edit one template.
      * @returns {object} the editor.
      */
-    function EditView({ template, defaultKind, takenNames, t, onBack, onSave, onDelete }) {
+    function EditView({ template, initial, defaultKind, takenNames, t, onBack, onSave, onDelete }) {
+      const base = initial ?? undefined;
       const [name, setName] = React.useState(template === null ? '' : template.name);
-      const [kind, setKind] = React.useState(template === null ? (defaultKind ?? 'prompt') : template.kind);
-      const [body, setBody] = React.useState(template === null ? '' : template.body);
-      const [options, setOptions] = React.useState(() => ({ ...((template === null ? undefined : template.options) ?? {}) }));
+      const [kind, setKind] = React.useState(template === null ? (base?.kind ?? defaultKind ?? 'prompt') : template.kind);
+      const [body, setBody] = React.useState(template === null ? (base?.body ?? '') : template.body);
+      const [options, setOptions] = React.useState(() => ({ ...((template === null ? base?.options : template.options) ?? {}) }));
       const [pending, setPending] = React.useState({});
       const [confirming, setConfirming] = React.useState(false);
       const [leaving, setLeaving] = React.useState(false);
       const [status, setStatus] = React.useState(null);
       const heading = React.useRef(null);
+      const nameInput = React.useRef(null);
       /** The version this editor started from; a newer one means another pane saved. */
       const expected = React.useRef(template === null ? undefined : template.updatedAt);
-      React.useEffect(() => { if (heading.current !== null) heading.current.focus(); }, []);
+      React.useEffect(() => {
+        // A draft arrives without a name, so start in the name field; otherwise at the heading.
+        if (base !== undefined && nameInput.current !== null) nameInput.current.focus();
+        else if (heading.current !== null) heading.current.focus();
+      }, []);
       const blanks = blanksOf(body);
       const detected = blanks.length;
       const valid = name.trim() !== '' && body.trim() !== '';
       const duplicate = name.trim() !== '' && takenNames.includes(name.trim());
+      const baseKind = base?.kind ?? defaultKind ?? 'prompt';
       const dirty = template === null
-        ? name.trim() !== '' || body.trim() !== '' || kind !== (defaultKind ?? 'prompt') || Object.keys(options).length > 0
+        ? name.trim() !== '' || body !== (base?.body ?? '') || kind !== baseKind || !sameOptions(options, base?.options ?? {})
         : name !== template.name
           || body !== template.body
           || kind !== template.kind
@@ -1346,18 +1480,20 @@ window.__ModuleLoader__.load({
       return h(React.Fragment, null,
         h('div', { className: 'pd-head' },
           h('button', { type: 'button', className: 'pd-icon', onClick: leave, 'aria-label': t('back'), title: t('back') }, '‹'),
-          h('h2', { className: 'pd-title', ref: heading, tabIndex: -1 }, template === null ? t('new') : t('edit')),
+          h('h2', { className: 'pd-title', ref: heading, tabIndex: -1 }, template === null ? (base !== undefined ? t('nameDraft') : t('new')) : t('edit')),
         ),
         h('div', { className: 'pd-scroll' },
           h('label', { className: 'pd-field' },
             h('span', { className: 'pd-label' }, t('name')),
             h('input', {
+              ref: nameInput,
               className: 'pd-input',
               type: 'text',
               value: name,
               placeholder: t('namePlaceholder'),
               onChange: event => { setName(event.target.value); setLeaving(false); },
             }),
+            base !== undefined ? h('span', { className: 'pd-hint' }, t('nameByYou')) : null,
             duplicate ? h('span', { className: 'pd-hint' }, t('duplicate')) : null,
           ),
           h('div', { className: 'pd-field' },
@@ -1512,8 +1648,64 @@ window.__ModuleLoader__.load({
       const [tab, setTab] = React.useState('prompt');
       const [query, setQuery] = React.useState('');
       const [status, setStatus] = React.useState(null);
+      const [drafts, setDrafts] = React.useState([]);
+      const draftsKey = React.useRef('');
+      const draftsAlive = React.useRef(true);
       const templates = state.templates;
       const selected = view.name === 'list' ? undefined : templates.find(item => item.id === view.id);
+
+      // The agent stores unnamed drafts on the Host; poll for them while the panel is open.
+      React.useEffect(() => {
+        draftsAlive.current = true;
+        let timer = null;
+        const load = () => {
+          fetchPendingDrafts().then((list) => {
+            if (!draftsAlive.current || list === null) return;
+            const key = list.map(item => item.id).join('|');
+            if (key === draftsKey.current) return;
+            draftsKey.current = key;
+            setDrafts(list);
+          });
+        };
+        load();
+        timer = setInterval(load, 4000);
+        return () => {
+          draftsAlive.current = false;
+          if (timer !== null) clearInterval(timer);
+        };
+      }, []);
+
+      /**
+       * Remove one pending draft from the panel and from the Host.
+       * @param {string} id - draft id.
+       */
+      const dismissDraft = (id) => {
+        setDrafts((current) => {
+          const next = current.filter(item => item.id !== id);
+          draftsKey.current = next.map(item => item.id).join('|');
+          return next;
+        });
+        dismissPendingDraft(id);
+      };
+
+      /**
+       * Open the editor prefilled from one draft; its name starts empty for the user to fill.
+       * @param {object} draft - pending draft.
+       */
+      const acceptDraft = (draft) => {
+        setStatus(null);
+        setView({
+          name: 'edit',
+          id: null,
+          kind: draft.kind,
+          draftId: draft.id,
+          initial: {
+            kind: draft.kind === 'persona' ? 'persona' : 'prompt',
+            body: draft.body,
+            options: draft.options ?? {},
+          },
+        });
+      };
 
       // A template removed in another pane must not leave a fill or edit view pointing at nothing.
       React.useEffect(() => {
@@ -1612,6 +1804,9 @@ window.__ModuleLoader__.load({
 
       const listView = () => h(ListView, {
         templates, tab, setTab, query, setQuery, t, status,
+        drafts,
+        onDraft: acceptDraft,
+        onDismissDraft: dismissDraft,
         onOpen: (id) => { setStatus(null); setView({ name: 'fill', id }); },
         onNew: () => { setView({ name: 'edit', id: null, kind: tab }); },
         onSeed: seed,
@@ -1624,15 +1819,24 @@ window.__ModuleLoader__.load({
         body = view.id !== null && selected === undefined
           ? listView()
           : h(EditView, {
-            key: view.id === null ? 'new' : view.id,
+            key: view.id === null
+              ? (view.draftId !== undefined ? 'draft:' + view.draftId : 'new')
+              : view.id,
             template: view.id === null ? null : selected,
+            initial: view.id === null ? view.initial : undefined,
             defaultKind: view.id === null ? (view.kind ?? tab) : undefined,
             takenNames: templates
               .filter(item => item.id !== view.id)
               .map(item => item.name),
             t,
             onBack: () => { setView({ name: 'list' }); },
-            onSave: save,
+            onSave: (next, expectedUpdatedAt) => {
+              const result = save(next, expectedUpdatedAt);
+              if (result === 'saved' && view.id === null && view.draftId !== undefined) {
+                dismissDraft(view.draftId);
+              }
+              return result;
+            },
             onDelete: remove,
           });
       } else if (view.name === 'import') {

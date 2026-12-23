@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-prompt-dictionary",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Prompt and persona template dictionary: sidebar-foot button, right-sidebar panel, and a floating fill/copy sheet",
+  "description": "Prompt and persona template dictionary: sidebar-foot button, right-sidebar panel, a floating fill/copy sheet, and an agent tool that stores unnamed drafts for the user to name",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
