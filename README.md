@@ -61,10 +61,13 @@ commit message, tests, summary, structured output, requirement clarification),
 twelve prompts adapted from 《12个常用Prompt实战手册》 (Socratic questioning,
 two-layer explanation, reverse teardown, longitudinal/lateral analysis, fact
 checking, expert panel, first principles, cross-domain borrowing, steelmanning,
-minimum experiment, hidden talent, life design), and five personas (researcher,
-Socratic tutor, senior engineer, technical editor, product manager), written in
-the active language where the text is localized. The stored state records that
-the library was offered and which content version it holds, so clearing every
+minimum experiment, hidden talent, life design), two courseware-workflow prompts
+from 《06_通用课件例题汇编_Prompt与工作流》 (the full and the brief version of a
+prompt that turns a course's slides into an illustrated Markdown workbook of
+example problems), and five personas (researcher, Socratic tutor, senior
+engineer, technical editor, product manager), written in the active language
+where the text is localized. The stored state records that the library was
+offered and which content version it holds (version 3), so clearing every
 template is not undone on the next reload and a later upgrade adds new built-ins
 by name only once; **Restore built-in templates**, shown only while the list is
 empty, brings the library back.

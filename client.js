@@ -29,7 +29,7 @@ window.__ModuleLoader__.load({
     const KIND = 'prompt-dictionary';
     const STORAGE_KEY = 'dsh.prompt-dictionary.v1';
     /** Content version of the built-in library; raise it when new built-ins ship. */
-    const LIBRARY_VERSION = 2;
+    const LIBRARY_VERSION = 3;
     /** A fill-in blank: `{{name}}`, trimmed and possibly reused. */
     const TOKEN = /\{\{\s*([^{}]+?)\s*\}\}/g;
 
@@ -264,6 +264,15 @@ window.__ModuleLoader__.load({
     ];
 
     /**
+     * Prompts from 06_通用课件例题汇编_Prompt与工作流.md: turn one course's slides into
+     * an illustrated Markdown workbook of example problems. The delivery reply template
+     * in that document is not a prompt and is left out.
+     */
+    const WORKFLOW_PROMPTS = [
+      { name: '课件例题汇编（完整版）', body: "你是《{{课程名称}}》课程的课件整理助手。请把指定课件中的“例题/案例/Example”整理成一份可直接用于复习的 Markdown 汇编，并为有图示的例题导出可追溯的截图。\n\n【输入与位置】\n- 工作目录：{{工作目录}}\n- 课件：{{课件位置}}\n- 教材/版本：{{教材信息}}\n- 章节范围：{{章节目录}}\n- 考试范围/不考内容：{{考试范围}}\n- 输出 Markdown：{{输出Markdown}}\n- 图片目录：{{图片目录}}\n- 可用工具：{{可用工具}}\n\n【任务目标】\n1. 逐章扫描课件，找“例、例题、Example、举例、案例、思考题、典型问题”等例题型页面。\n2. 对每道题保留：章节、来源页（slide/PDF 页码）、题目、课件给出的解答/结论、考点、图示链接、备注。\n3. 有图（含框图、流程图、表格、时间线、存储器图、电路图、结构图、代码截图等）的题，单独导出图片；没有图的题用文字整理。\n4. 对没有图示的题，如果用户要求“详解”，补完整推导；如果不要求，保留题目和课件结论，不编造过程。\n5. 按章组织，保留课件原顺序；对没有展开的例题建立索引。\n6. 标记考试范围：明确不考/仅了解/拓展内容保留时用【不考】【了解】【拓展】标注；不要和必考内容混在一起。\n\n【硬性要求】\n- 以课件原文为准。不要凭记忆改题、改数、改答案；不确定时写“课件未给/待核对”。\n- 不要伪造图片来源。图片必须从原始课件导出，或由原页可靠裁切。\n- 不修改原课件；输出放进指定目录。\n- 图片用相对路径链接，Markdown 里保持同名引用。\n- 图中有标注、坐标、箭头、表头时，不要裁掉；拿不准就保留整页截图并注明“整页图”。\n- 简单表格可转成 Markdown 表格；复杂表/合并表/带特殊排版的内容优先保留截图。\n- 数学公式、代码、算法题：能准确转录就转录；排版复杂或容易错时附截图。\n- 遇到课件内部前后矛盾（同一数据两种写法、同一概念两种口径），不要擅自选一个；记录冲突，并优先按“考试范围/教材/样题”给出建议。\n- 不要为了转格式反复安装大型软件或长时间折腾环境；先使用现有工具和替代方案。无法打开的文件要说明原因并给出替代处理。\n\n【处理步骤】\n1. 先盘点课件：文件名、章节、页数、格式（.ppt/.pptx/.pdf/.docx），找出缺失/损坏文件。\n2. 提取文本，建立“章节—页码—题目候选”清单。候选词至少包括：例、例题、Example、Eg、举例、案例、思考、典型、问题、练习。\n3. 逐页核对候选页：区分“真正的例题”和“概念性举例/一句带过”。保留完整题干或解题过程的题优先。\n4. 判断是否有图：框图、流程图、电路/结构图、坐标图、时间线、表格、代码框、数据通路等。有图则导出，无图则文字整理。\n5. 导出图片：优先整页高分辨率截图；如果裁图能保证不丢标注，再裁图。统一命名：第X章/slide_页码.png 或 page_页码.png。\n6. 先做一章“样板”，检查题目、答案、图片链接、目录结构是否符合要求；再批量做其他章。\n7. 写 Markdown：按章分组，每题一个三级标题，包含来源、题目、考点、课件解答/结论、图示、备注。\n8. 对无图题补详解；对未展开的题建立索引；对不考/拓展内容单独标注。\n9. 自检：图片链接是否存在、页数是否正确、题干是否漏字、答案是否与课件一致、表格是否断列、文件名是否统一。\n10. 最后在回答中报告：产物路径、题数、图片数、已知限制、需要用户确认的冲突。\n\n【输出格式】\nMarkdown 必须使用这种骨架：\n\n# {{课程名称}}｜课件例题汇编（含图示）\n\n> 依据：...\n> 图示：...\n> 范围：...\n\n## 第1章 ...\n\n### 例 1-1 题名（课件第1章 slide 60）\n\n- **来源**：...\n- **题目**：...\n- **考点**：...\n- **课件解答/结论**：...\n- **图示**：![例1-1 原页](<图片目录/第1章/slide_060.png>)\n- **备注**：...\n\n---\n\n## 附：其他例题索引（未逐题展开）\n\n| 章 | 页码 | 内容 | 说明 |\n|---|---|---|---|\n\n## 附录：无截图例题详解\n\n### 详解 1-1 ...\n\n【交付要求】\n- 先给完整文件，不要只给计划。\n- 如果只能完成一部分，明确列出“已完成/未完成/为什么”。\n- 不要用“略”“见课件”代替题目、答案或图片。\n- 如果用户只要求 Markdown，不要额外生成 PDF/Word。\n- 最终检查图片链接和文件是否存在，再交付。" },
+      { name: '课件例题汇编（精简版）', body: "请把《{{课程名称}}》课件中的例题/案例整理成 Markdown 汇编，要求：\n1. 按章整理，每道题写来源页、题目、考点、课件解答/结论；\n2. 有图（框图/表/流程图/电路/时间线等）的题单独导出截图，图片放 {{图片目录}}，用相对路径链接；\n3. 没图的题保留文字；如果我说“详解”，补完整推导；\n4. 不考内容保留但标注；没有答案就写“课件未给解答”，不要编造；\n5. 先做一章样板，再批量；\n6. 交付前检查所有图片链接和页码。\n输出：{{输出Markdown}}。" },
+    ];
+    /**
      * Build the built-in template library.
      * @param {function} t - copy bound to this plugin's namespace.
      * @returns {object[]} one template per starter.
@@ -428,28 +437,39 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Append built-in prompts whose name is not in the list yet.
+     * @param {object[]} templates - the list being built (mutated).
+     * @param {object[]} prompts - built-in prompts, each with `name` and `body`.
+     */
+    function addMissingPrompts(templates, prompts) {
+      const names = new Set(templates.map(item => item.name));
+      for (const prompt of prompts) {
+        if (names.has(prompt.name)) continue;
+        templates.push({ kind: 'prompt', name: prompt.name, body: prompt.body, id: newId(), updatedAt: Date.now() });
+        names.add(prompt.name);
+      }
+    }
+
+    /**
      * Seed a new dictionary and apply built-in library upgrades. A browser that
-     * already offered the starter library keeps its templates; the upgrade adds
-     * the handbook prompts by name, and a deliberately cleared list stays empty.
+     * already offered the starter library keeps its templates; each upgrade adds
+     * its own built-in prompts by name, and a deliberately cleared list stays
+     * empty. Version 2 added the handbook prompts; version 3 the courseware
+     * workflow prompts.
      * @param {function} t - copy bound to this plugin's namespace.
      */
     function ensureLibrary(t) {
       const library = dictionary.library ?? 0;
       if (library >= LIBRARY_VERSION) return;
       const templates = dictionary.templates.slice();
+      const hasList = templates.length > 0 || dictionary.seeded !== true;
       if (dictionary.seeded !== true) {
         for (const starter of starterTemplates(t)) {
           templates.push({ ...starter, id: newId(), updatedAt: Date.now() });
         }
       }
-      if (library < 2 && (templates.length > 0 || dictionary.seeded !== true)) {
-        const names = new Set(templates.map(item => item.name));
-        for (const prompt of DOCUMENT_PROMPTS) {
-          if (names.has(prompt.name)) continue;
-          templates.push({ kind: 'prompt', name: prompt.name, body: prompt.body, id: newId(), updatedAt: Date.now() });
-          names.add(prompt.name);
-        }
-      }
+      if (library < 2 && hasList) addMissingPrompts(templates, DOCUMENT_PROMPTS);
+      if (library < 3 && hasList) addMissingPrompts(templates, WORKFLOW_PROMPTS);
       const next = { version: 1, templates, seeded: true, library: LIBRARY_VERSION };
       if (commitDictionary(next)) return;
       // Storage is unavailable: still show the library for this session.
