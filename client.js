@@ -82,6 +82,8 @@ window.__ModuleLoader__.load({
       nameDraft: '命名并保存草稿',
       nameByYou: '草稿还没有名字：名称由你填写。',
       dismiss: '忽略这条草稿',
+      shortcut: '总结提示词',
+      shortcutTip: '插入「把对话总结成提示词」：发送后由 AI 总结并存入字典（待命名）',
       preview: '预览',
       previewEditHint: '可以直接改这里的文字；调整空位时会按模板重新生成。',
       detachedHint: '当前没有打开会话：填好后点「复制」，再粘贴到新会话的输入框。',
@@ -184,6 +186,8 @@ window.__ModuleLoader__.load({
       nameDraft: 'Name and save the draft',
       nameByYou: 'This draft has no name yet: you decide what it is called.',
       dismiss: 'Discard this draft',
+      shortcut: 'Summarize prompt',
+      shortcutTip: 'Insert "summarize this conversation into a prompt": send it and the AI saves an unnamed draft to the dictionary',
       preview: 'Preview',
       previewEditHint: 'Edit this text directly; changing a blank regenerates it from the template.',
       detachedHint: 'No session is open: fill it in, click Copy, then paste into the new-session input.',
@@ -961,6 +965,23 @@ window.__ModuleLoader__.load({
 [data-pd-dictionary-entry] .pd-entry-label { overflow: hidden; text-overflow: ellipsis; }
 `;
 
+    /** The composer shortcut: a compact chip beside the composer's own tool-row controls. */
+    const shortcutCss = `
+[data-pd-shortcut] {
+  display: inline-flex; align-items: center; gap: 6px;
+  box-sizing: border-box; height: 28px; padding: 0 8px;
+  border: 0; border-radius: var(--dsw-radius-sm, 6px);
+  background: transparent; color: var(--dsw-alias-label-secondary);
+  font: inherit; font-size: 12px; line-height: 1; cursor: pointer; white-space: nowrap;
+}
+[data-pd-shortcut]:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+[data-pd-shortcut]:disabled { opacity: .5; cursor: default; }
+[data-pd-shortcut] svg { display: block; width: 16px; height: 16px; flex: 0 0 auto; }
+`;
+
     /** The floating dictionary sheet, used while no Session is open. */
     const overlayCss = `
 [data-pd-overlay] { position: fixed; inset: 0; z-index: 40; pointer-events: auto; }
@@ -1038,6 +1059,59 @@ window.__ModuleLoader__.load({
           title: t('title'),
           onClick,
         }, DictionaryIcon(), wide === true ? h('span', { className: 'pd-entry-label' }, t('title')) : null),
+      );
+    }
+
+    /**
+     * The text the composer shortcut inserts: the summarize-this-conversation prompt,
+     * using the user's current copy of the template when it exists.
+     * @param {object[]} templates - the dictionary's templates.
+     * @returns {string} the prompt text with its choice blank filled.
+     */
+    function summarizeText(templates) {
+      const fallback = META_PROMPTS[0];
+      const template = templates.find(item => item.name === fallback.name) ?? fallback;
+      const blanks = blanksOf(template.body);
+      const values = {};
+      for (const blank of blanks) {
+        const first = template.options?.[blank]?.[0];
+        if (first !== undefined) values[blank] = first;
+      }
+      if (blanks.includes('要总结的经验') && values['要总结的经验'] === undefined) {
+        values['要总结的经验'] = '本次对话';
+      }
+      return fillBlanks(template.body, values);
+    }
+
+    /**
+     * The composer shortcut button: one click inserts the summarize prompt, so the
+     * dictionary panel never has to be opened to trigger a summary.
+     * @param {object} props - session composer props and copy.
+     * @returns {object} the button.
+     */
+    function PromptShortcut({ t, useInput, inputActions }) {
+      const [state] = useDictionary();
+      const phase = useInput(snapshot => snapshot.phase);
+      const busy = phase !== 'plain';
+      const insert = () => {
+        if (busy) return;
+        try {
+          const span = inputActions.captureInsertion();
+          inputActions.insertText(summarizeText(state.templates), span);
+        } catch (error) {
+          /* the composer is not available right now */
+        }
+      };
+      return h(React.Fragment, null,
+        h('style', null, shortcutCss),
+        h('button', {
+          type: 'button',
+          'data-pd-shortcut': '',
+          disabled: busy,
+          'aria-label': t('shortcutTip'),
+          title: busy ? t('busy') : t('shortcutTip'),
+          onClick: insert,
+        }, DictionaryIcon(), h('span', { className: 'pd-shortcut-label' }, t('shortcut'))),
       );
     }
 
@@ -1962,6 +2036,14 @@ window.__ModuleLoader__.load({
             },
           });
         })), 'prompt-dictionary: sidebar entry');
+
+        /** A one-click shortcut at the composer's tool row: insert the summarize prompt. */
+        ctx.effect(() => ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+          name: 'conversation.input.left',
+          id: 'prompt-dictionary-shortcut',
+          order: 10,
+          locale: NS,
+        }, PromptShortcut)), 'prompt-dictionary: composer shortcut');
 
         /** The floating sheet the sidebar button opens while no Session can host the sidebar. */
         ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({

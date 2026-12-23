@@ -29,6 +29,11 @@ unnamed template draft the user names.
   saving the preview cannot bake it in.
 - An agent tool, `prompt_dictionary_save`, that stores an **unnamed** prompt draft
   the conversation itself summarized. The panel lists those drafts under “来自对话的待命名草稿”; the user names and saves one there, so the name is always the user's choice.
+- A **composer shortcut** (📖 总结提示词) in the composer's own tool row, next to
+  the existing left-side controls. One click inserts the summarize-this-conversation
+  prompt with its “要总结的经验” choice already set to “本次对话”, so a summary
+  draft can be started without opening the dictionary; sending that message lets
+  the AI summarize and save the draft.
 
 ## Templates and blanks
 
@@ -108,6 +113,14 @@ template written to the dictionary; the draft can also be discarded (×). The
 panel polls `GET /api/prompt-dictionary/pending`; saving or discarding posts to
 `POST /api/prompt-dictionary/pending/dismiss`.
 
+The shortcut at the composer (`conversation.input.left`, order 10) inserts the
+current copy of that meta template — the user's edited version when present, the
+built-in one otherwise — with each blank filled from its first option (so
+“要总结的经验” becomes “本次对话”) and **without** the default instruction
+prefix. It sits in the composer tool row beside the existing controls, is
+disabled while the composer reports it is sending, and inserts at the cursor in
+one undo step like the dictionary's own Insert button.
+
 ## Insert, copy, and storage
 
 **Insert into composer** puts the filled text at the composer's cursor in one
@@ -126,7 +139,7 @@ templates with the same id and reporting how many were created or replaced.
 | File | Purpose |
 |---|---|
 | `index.js` | Host half: registers the `prompt_dictionary_save` agent tool and the two pending-draft routes (`/api/prompt-dictionary/pending`, `…/dismiss`) the panel polls; stores unnamed drafts in `~/.dsh/prompt-dictionary-drafts.json`. |
-| `client.js` | Browser half: copy, built-in library, persistence, text and index helpers, styles, views, the panel, the unnamed-draft list and naming editor, and the three entry points. Sections are marked with `// ── … ──` banners. |
+| `client.js` | Browser half: copy, built-in library, persistence, text and index helpers, styles, views, the panel, the unnamed-draft list and naming editor, the composer shortcut, and the entry points. Sections are marked with `// ── … ──` banners. |
 | `cordis.patch.yml` | Inserts the bundle's plugin row. |
 | `locale/zh.json`, `locale/en.json` | Plugin Manager title and description. |
 | `icon.svg` | Plugin Manager icon. |
